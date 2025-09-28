@@ -1,0 +1,87 @@
+#include "esp_camera.h" #include <WiFi.h>
+// Wi-Fi credentials
+const char* ssid = "wifidevice"; const char* password = "password";
+
+// Include TFLite model and helpers 
+// #include "person_detect_model_data.h" 
+// #include "model_settings.h"
+#include "arduino_image_provider.h" 
+#include "image_provider.h" 
+#include "main_functions.h"
+
+// TensorFlow Lite Micro
+#include "tensorflow/lite/micro/all_ops_resolver.h" 
+#include "tensorflow/lite/micro/micro_error_reporter.h" 
+#include "tensorflow/lite/micro/micro_interpreter.h" 
+#include "tensorflow/lite/schema/schema_generated.h" 
+#include "tensorflow/lite/version.h"
+ 
+
+constexpr int kTensorArenaSize = 60 * 1024; uint8_t tensor_arena[kTensorArenaSize];
+tflite::MicroInterpreter* interpreter; TfLiteTensor* input; TfLiteTensor* output;
+
+void setup() { Serial.begin(115200); delay(1000);
+
+// Connect to Wi-Fi WiFi.begin(ssid, password); Serial.print("Connecting to WiFi");
+while (WiFi.status() != WL_CONNECTED) { 
+    delay(500);
+Serial.print(".");
+}
+Serial.println("\nConnected! IP: " + WiFi.localIP().toString());
+
+// Initialize camera if (!InitCamera()) {
+Serial.println("Camera init failed"); return;
+}
+
+// Load model
+const tflite::Model* model = tflite::GetModel(g_person_detect_model_data); 
+if (model->version() != TFLITE_SCHEMA_VERSION) { 
+    Serial.println("Model version mismatch");
+return;
+}
+
+static tflite::MicroErrorReporter micro_error_reporter; 
+static tflite::AllOpsResolver resolver;
+static tflite::MicroInterpreter static_interpreter(model, resolver, tensor_arena, kTensorArenaSize, &micro_error_reporter);
+interpreter = &static_interpreter;
+
+if (interpreter->AllocateTensors() != kTfLiteOk) { 
+    Serial.println("Tensor allocation failed");
+return;
+}
+
+input = interpreter->input(0); 
+output = interpreter->output(0);
+
+Serial.println("Setup complete.");
+ 
+}
+
+void loop() {
+camera_fb_t* fb = CaptureImage(); if (!fb) {
+Serial.println("Image capture failed"); return;
+}
+
+if (!PreprocessImage(fb, input)) { 
+    Serial.println("Image preprocessing failed"); 
+    esp_camera_fb_return(fb);
+return;
+}
+
+if (interpreter->Invoke() != kTfLiteOk) { 
+    Serial.println("Inference failed"); 
+    esp_camera_fb_return(fb);
+return;
+}
+esp_camera_fb_return(fb);
+
+// Output classification result Serial.println("Detection Results:");
+for (int i = 0; i < output->dims->data[1]; i++) { 
+    Serial.print("Class ");
+Serial.print(i); Serial.print(" ("); 
+Serial.print(class_labels[i]); Serial.print("): ");
+Serial.println(output->data.uint8[i]);
+}
+
+delay(3000);
+}

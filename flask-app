@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+void main() { 
+  runApp(MedicineDeliveryApp());
+}
+
+class MedicineDeliveryApp extends StatelessWidget {
+ 
+@override
+Widget build(BuildContext context) { 
+  return MaterialApp(
+title: 'Smart Medicine Delivery Bot', theme: ThemeData( primarySwatch: Colors.blue,
+),
+home: DashboardPage(),
+);
+}
+}
+
+class DashboardPage extends StatefulWidget {
+   @override
+_DashboardPageState createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> { 
+  String lastAlert = "No obstacles detected";
+bool isStopped = false;
+
+void simulateObstacleAlert() { 
+  setState(() {
+lastAlert = "´·_▲'` Obstacle detected: Human hand"; 
+isStopped = true;
+});
+}
+
+void resumeBot() { 
+  setState(() {
+lastAlert = "⬛  Path clear"; 
+isStopped = false;
+});
+}
+
+@override
+Widget build(BuildContext context) { 
+  const espCamUrl = 'http://192.168.4.1';
+
+return Scaffold( appBar: AppBar(
+title: Text("Medicine Delivery Robot"),
+),
+body: Column(
+ 
+children: [ Container( height:
+250, child:
+WebView(
+initialUrl: espCamUrl,
+javascriptMode: JavascriptMode.unrestricted,
+),
+),
+SizedBox(height: 20), Text(
+"Status: $lastAlert",
+style: TextStyle(fontSize: 18, color: isStopped ? Colors.red : Colors.green),
+),
+SizedBox(height: 30), Row(
+mainAxisAlignment: MainAxisAlignment.center, children: [ ElevatedButton(
+onPressed: simulateObstacleAlert, child: Text("Simulate Obstacle"),
+style: ElevatedButton.styleFrom(primary: Colors.orange),
+),
+SizedBox(width: 20), ElevatedButton( onPressed: resumeBot,
+child: Text("Resume Bot"),
+style: ElevatedButton.styleFrom(primary: Colors.blue),
+),
+],
+)
+],
+),
+);
+}
+}
